@@ -1,0 +1,5 @@
+/vendor/
+/.phpunit.cache/
+/.phpunit.result.cache
+# A local copy of WISECP for reference: never committed (WISECP is closed source).
+/WISECP-ORIGINAL-FILES/

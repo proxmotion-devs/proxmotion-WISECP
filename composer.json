@@ -1,0 +1,22 @@
+{
+    "name": "proxmotion/wisecp-module",
+    "description": "Proxmotion server module for WISECP 5.",
+    "type": "project",
+    "license": "AGPL-3.0-only",
+    "homepage": "https://github.com/proxmotion-devs/proxmotion-WISECP",
+    "require-dev": {
+        "phpstan/phpstan": "^2.3",
+        "phpunit/phpunit": "^12.5"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "scripts": {
+        "test": "phpunit",
+        "types:check": "phpstan analyse --memory-limit=1G",
+        "ci:check": [
+            "@types:check",
+            "@test"
+        ]
+    }
+}

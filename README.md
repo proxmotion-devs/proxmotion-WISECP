@@ -2,9 +2,11 @@
 
 A server module for **WISECP 5** (PHP 8.2 or newer). WISECP orders, suspends and
 terminates VPS on Proxmotion, and customers manage their server with WISECP's own
-server tools. The module is a thin client of the Proxmotion billing API v1
-(`docs/api/openapi.yaml` in the Proxmotion repository); Proxmotion does the work.
-Design: [ADR 0014](../../docs/adr/0014-wisecp-module.md).
+server tools. The module is a thin client of the billing API v1 of
+[Proxmotion](https://github.com/proxmotion-devs/proxmotion)
+([`docs/api/openapi.yaml`](https://github.com/proxmotion-devs/proxmotion/blob/main/docs/api/openapi.yaml));
+Proxmotion does the work. Design:
+[ADR 0014](https://github.com/proxmotion-devs/proxmotion/blob/main/docs/adr/0014-wisecp-module.md).
 
 > **Not run in a real WISECP yet.** It was written against WISECP 5.0-beta.3 and
 > tested with WISECP and the Proxmotion API faked. Please report what does not work.
@@ -27,7 +29,7 @@ time its page is opened.
 
 ## Installation
 
-1. Copy the `coremio` folder of this directory into your WISECP root (it adds
+1. Copy the `coremio` folder of this repository into your WISECP root (it adds
    `coremio/modules/Servers/Proxmotion`).
 2. In Proxmotion: *Admin → Billing systems* → add a billing system (e.g. "WISECP"),
    then **Create token** with all scopes. Optionally limit it to your WISECP server's
@@ -254,3 +256,23 @@ event again later.
   route `/api/v1/proxmotion/webhook` to the module — please report it (ADR 0014).
 - 404 for a server: each billing system only sees its own servers; the service must
   have been created through this billing system's token.
+
+## Development
+
+```bash
+composer install
+composer ci:check     # PHPStan + PHPUnit, like CI
+```
+
+The tests (`tests/`) load the module outside WISECP: `tests/stubs.php` imitates the WISECP
+classes it uses (written for the tests, never copied from WISECP) and `FakeTransport` fakes
+the Proxmotion API. CI also lints the module on PHP 8.2.
+
+A change to Proxmotion's API v1 that the module uses is made in the Proxmotion repository
+first; the matching module change goes here.
+
+## Licence
+
+[AGPL-3.0](LICENSE), like Proxmotion. Security issues: see
+[SECURITY.md](https://github.com/proxmotion-devs/proxmotion/blob/main/SECURITY.md) of the
+Proxmotion repository.

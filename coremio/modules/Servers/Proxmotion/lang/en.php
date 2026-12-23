@@ -204,6 +204,7 @@ return [
     'usage_range_week' => '7 days',
     'usage_range_month' => '30 days',
     'usage_range_year' => '12 months',
+    'traffic_slowed' => 'The monthly traffic is used up. Your server stays online at :speed Mbps, without a traffic limit, until :date.',
     'usage_none' => 'Nothing was recorded in this range yet.',
     'usage_cpu' => 'CPU',
     'usage_network' => 'Network',

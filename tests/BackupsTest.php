@@ -139,9 +139,44 @@ final class BackupsTest extends ModuleTestCase
         $module->tool_action('backups', 'restore', []);
     }
 
+    public function test_a_full_server_replaces_only_the_backup_the_customer_was_warned_about(): void
+    {
+        $this->serviceHas($this->server());
+        $this->api->on('GET ' . self::SERVER . '/backups', 200, ['data' => [
+            'backups' => [['id' => self::BACKUP, 'kind' => 'scheduled', 'label' => null]],
+            'slots' => 1,
+            'schedule' => 'monthly',
+            'replaces' => ['id' => self::BACKUP, 'label' => '":time"', 'created_at' => '2026-12-01T01:05:00+03:00'],
+        ]]);
+        $this->api->on('POST ' . self::SERVER . '/backups', 202, ['data' => ['id' => 'task-uuid', 'status' => 'queued']]);
+
+        $data = $this->module()->tool_data('backups', 'index');
+        $this->assertTrue($data['can_take']);
+        $this->assertSame('monthly', $data['schedule']);
+        $this->assertStringContainsString('(":time", 2026-12-01 01:05)', $data['replaces']['warning']);
+
+        $html = $this->page($data);
+        $this->assertStringContainsString('data-replaces="' . self::BACKUP . '"', $html);
+        $this->assertStringContainsString('every month', $html);
+
+        foreach (['', 'another-backup'] as $confirmed) {
+            try {
+                $this->module()->tool_action('backups', 'take', ['label' => '', 'replaces' => $confirmed]);
+                $this->fail('A backup would have been deleted unasked.');
+            } catch (Exception $e) {
+                $this->assertStringContainsString('Nothing was done', $e->getMessage());
+            }
+        }
+
+        $this->assertNotContains('POST ' . self::SERVER . '/backups', $this->api->sent());
+        $this->module()->tool_action('backups', 'take', ['label' => '', 'replaces' => self::BACKUP]);
+        $this->assertContains('POST ' . self::SERVER . '/backups', $this->api->sent());
+    }
+
     public function test_proxmotions_refusal_reaches_the_customer(): void
     {
         $this->serviceHas($this->server());
+        $this->api->on('GET ' . self::SERVER . '/backups', 200, ['data' => ['backups' => [], 'slots' => 1, 'replaces' => null]]);
         $this->api->on('POST ' . self::SERVER . '/backups', 409, ['message' => 'This server already has 1 backups, as many as it may have. Delete one first.', 'error' => 'backup_slots_full']);
 
         try {

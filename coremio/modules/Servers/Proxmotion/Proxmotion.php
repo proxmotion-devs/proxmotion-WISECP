@@ -11,6 +11,7 @@ use Proxmotion\Wisecp\ApiException;
 use Proxmotion\Wisecp\CurlTransport;
 use Proxmotion\Wisecp\ServerOrder;
 use Proxmotion\Wisecp\Transport;
+use Proxmotion\Wisecp\UsageChart;
 use Proxmotion\Wisecp\WebhookReceiver;
 use Proxmotion\Wisecp\WisecpWebhookStore;
 use ServerModule;
@@ -32,7 +33,7 @@ class Proxmotion extends ServerModule
     private const BUSY = ['pending', 'provisioning', 'reinstalling', 'terminating'];
 
     /** Tools that need a running server, hidden while it is busy or not active. */
-    private const SERVER_TOOLS = ['start-server', 'stop-server', 'restart-server', 'poweroff-server', 'reset-password', 'reinstall-os', 'vnc-console', 'hostname-change', 'reverse-dns', 'apps', 'firewall', 'ssh-keys', 'snapshots', 'backups'];
+    private const SERVER_TOOLS = ['start-server', 'stop-server', 'restart-server', 'poweroff-server', 'reset-password', 'reinstall-os', 'vnc-console', 'hostname-change', 'reverse-dns', 'apps', 'firewall', 'ssh-keys', 'snapshots', 'backups', 'usage'];
 
     /** App installation statuses during which the installer still runs. */
     private const APP_BUSY = ['queued', 'installing', 'uninstalling', 'upgrading'];
@@ -137,6 +138,18 @@ class Proxmotion extends ServerModule
             'type' => 'page-loader',
             'capabilities' => ['list', 'take', 'restore', 'delete'],
         ]);
+
+        // Usage history (docs/adr/0050): pages/tools/usage.php.
+        $this->add_tool('usage', [
+            'name' => $this->text('tool_usage'),
+            'label' => $this->text('tool_usage'),
+            'group' => 'system',
+            'order' => 20,
+            'icon' => 'bi bi-graph-up',
+            'page' => 'usage',
+            'type' => 'page-loader',
+            'capabilities' => ['list', 'show'],
+        ]);
     }
 
     /**
@@ -155,7 +168,8 @@ class Proxmotion extends ServerModule
         $filters['ssh-keys'] = ['public_key' => null, 'fingerprint' => null];
         // Proxmotion validates the label.
         $filters['snapshots'] = ['snapshot' => 'route', 'label' => null];
-        $filters['backups'] = ['backup' => 'route', 'label' => null];
+        $filters['backups'] = ['backup' => 'route', 'replaces' => 'route', 'label' => null];
+        $filters['usage'] = ['range' => 'identifier'];
 
         return $filters;
     }
@@ -468,6 +482,14 @@ class Proxmotion extends ServerModule
      */
     public function dashboard_data(): array
     {
+        return $this->forCustomer($this->dashboard(...));
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    private function dashboard(): array
+    {
         $server = $this->api->server((string) $this->requireServer()['id']);
 
         if (! empty($server['root_password_available'])) {
@@ -567,24 +589,30 @@ class Proxmotion extends ServerModule
      */
     public function tool_data(string $tool, string $action, array $params = []): array
     {
-        if ($tool === 'apps') {
-            return $this->appsData((string) $this->requireActiveServer()['id']);
-        }
+        return $this->forCustomer(fn (): array => $this->toolData($tool));
+    }
 
-        if ($tool === 'firewall') {
-            return $this->firewallData((string) $this->requireActiveServer()['id']);
-        }
+    /**
+     * @return array<string, mixed>
+     */
+    private function toolData(string $tool): array
+    {
+        $page = match ($tool) {
+            'apps' => $this->appsData(...),
+            'firewall' => $this->firewallData(...),
+            'ssh-keys' => $this->sshKeysData(...),
+            'snapshots' => $this->snapshotsData(...),
+            'backups' => $this->backupsData(...),
+            'usage' => fn (string $id): array => ['range' => 'day', 'html' => $this->usageHtml($id, 'day')],
+            default => null,
+        };
 
-        if ($tool === 'ssh-keys') {
-            return $this->sshKeysData((string) $this->requireActiveServer()['id']);
-        }
+        if ($page !== null) {
+            $id = (string) $this->requireActiveServer()['id'];
+            // Usage changes nothing, so maintenance does not concern it.
+            $maintenance = $tool === 'usage' ? null : $this->api->maintenance();
 
-        if ($tool === 'snapshots') {
-            return $this->snapshotsData((string) $this->requireActiveServer()['id']);
-        }
-
-        if ($tool === 'backups') {
-            return $this->backupsData((string) $this->requireActiveServer()['id']);
+            return $page($id) + ['maintenance' => $maintenance === null ? null : $this->maintenanceNotice($maintenance)];
         }
 
         $server = $this->api->server((string) $this->requireActiveServer()['id']);
@@ -617,6 +645,56 @@ class Proxmotion extends ServerModule
      */
     public function tool_action(string $tool, string $action, array $data = []): array
     {
+        return $this->forCustomer(fn (): array => $this->toolAction($tool, $action, $data));
+    }
+
+    /**
+     * What the customer asked for; a refusal because of maintenance (docs/adr/0078)
+     * in the customer's language instead of the API's words.
+     *
+     * @template T of array
+     * @param Closure(): T $request
+     * @return T
+     */
+    private function forCustomer(Closure $request): array
+    {
+        try {
+            return $request();
+        } catch (ApiException $e) {
+            $maintenance = $e->maintenance();
+
+            if ($maintenance === null) {
+                throw $e;
+            }
+
+            $notice = $this->maintenanceNotice($maintenance);
+
+            throw new Exception(trim($notice['notice'] . ' ' . $notice['message']), 0, $e);
+        }
+    }
+
+    /**
+     * Our text with the end, if known, and the administrators' own message (plain text).
+     *
+     * @param array<string, mixed> $maintenance message, until
+     * @return array{notice: string, message: string}
+     */
+    private function maintenanceNotice(array $maintenance): array
+    {
+        $until = is_string($maintenance['until'] ?? null) ? strtotime($maintenance['until']) : false;
+
+        return [
+            'notice' => $until === false ? $this->text('maintenance') : $this->text('maintenance_until', ['time' => date('Y-m-d H:i', $until)]),
+            'message' => is_string($maintenance['message'] ?? null) ? trim($maintenance['message']) : '',
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    private function toolAction(string $tool, string $action, array $data): array
+    {
         $id = (string) $this->requireActiveServer()['id'];
 
         return match ($tool) {
@@ -648,6 +726,7 @@ class Proxmotion extends ServerModule
             'ssh-keys' => $this->sshKeys($id, $action, $data),
             'snapshots' => $this->snapshots($id, $action, $data),
             'backups' => $this->backups($id, $action, $data),
+            'usage' => ['status' => 'successful', 'html' => $this->usageHtml($id, trim((string) ($data['range'] ?? '')))],
             default => throw new Exception('Unknown tool: ' . $tool),
         };
     }
@@ -1056,13 +1135,24 @@ class Proxmotion extends ServerModule
             'scheduled' => ($backup['kind'] ?? null) === 'scheduled',
         ], array_filter(is_array($data['backups'] ?? null) ? $data['backups'] : [], static fn (mixed $backup): bool => is_array($backup) && isset($backup['id']))));
         // Scheduled backups (docs/adr/0051 §6); a panel before them sends no schedule.
-        $schedule = in_array($data['schedule'] ?? null, ['daily', 'weekly'], true) ? $data['schedule'] : null;
+        $schedule = in_array($data['schedule'] ?? null, ['daily', 'weekly', 'monthly'], true) ? $data['schedule'] : null;
+
+        // Full slots: the automatic backup a new one deletes (docs/adr/0074 §1).
+        $replaces = is_array($data['replaces'] ?? null) && is_string($data['replaces']['id'] ?? null) ? $data['replaces'] : null;
 
         return [
             'backups' => $items,
             'slots' => $slots,
             'unavailable' => $unavailable,
-            'can_take' => $unavailable === null && count($items) < $slots,
+            'can_take' => $unavailable === null && (count($items) < $slots || $replaces !== null),
+            'replaces' => $replaces === null ? null : [
+                'id' => $replaces['id'],
+                // The label last: it is the customer's text and may hold a placeholder.
+                'warning' => $this->text('backup_replaces', [
+                    'time' => substr(str_replace('T', ' ', (string) ($replaces['created_at'] ?? '')), 0, 16),
+                    'label' => is_string($replaces['label'] ?? null) && $replaces['label'] !== '' ? $replaces['label'] : $this->text('backup_scheduled'),
+                ]),
+            ],
             'schedule' => $schedule,
             'next' => $schedule !== null && is_string($data['next_scheduled_at'] ?? null) ? substr(str_replace('T', ' ', $data['next_scheduled_at']), 0, 16) : null,
         ];
@@ -1081,13 +1171,107 @@ class Proxmotion extends ServerModule
         $backup = trim((string) ($data['backup'] ?? ''));
 
         match (true) {
-            $action === 'take' => $this->api->createBackup($id, trim((string) ($data['label'] ?? '')), $this->idempotencyKey('backup')),
+            $action === 'take' => $this->takeBackup($id, trim((string) ($data['label'] ?? '')), trim((string) ($data['replaces'] ?? ''))),
             $action === 'restore' && $backup !== '' => $this->api->restoreBackup($id, $backup, $this->idempotencyKey('backup-restore')),
             $action === 'delete' && $backup !== '' => $this->api->deleteBackup($id, $backup, $this->idempotencyKey('backup-delete')),
             default => throw new Exception($this->text('backup_unknown')),
         };
 
         return ['status' => 'successful', 'message' => $this->text('snapshot_started'), 'successToast' => true];
+    }
+
+    /**
+     * With full slots only the backup the customer was warned about may be deleted for the new one.
+     */
+    private function takeBackup(string $id, string $label, string $confirmed): void
+    {
+        $replaces = $this->api->backups($id)['replaces']['id'] ?? null;
+
+        if ($replaces !== null && $replaces !== $confirmed) {
+            throw new Exception($this->text('backup_replaces_changed'));
+        }
+
+        $this->api->createBackup($id, $label, $this->idempotencyKey('backup'));
+    }
+
+    /**
+     * The charts of the Usage tool (docs/adr/0050), every value escaped.
+     */
+    private function usageHtml(string $id, string $range): string
+    {
+        $range = in_array($range, ['day', 'week', 'month', 'year'], true) ? $range : 'day';
+        $usage = $this->api->usage($id, $range);
+        $rows = static fn (mixed $value): array => array_values(array_filter(is_array($value) ? $value : [], 'is_array'));
+        $points = $rows($usage['points'] ?? null);
+        $escape = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES);
+
+        if ($points === []) {
+            return '<div class="alert alert-secondary small">' . $escape($this->text('usage_none')) . '</div>';
+        }
+
+        $traffic = is_array($usage['traffic'] ?? null) ? $usage['traffic'] : [];
+        $buckets = $rows($traffic['buckets'] ?? null);
+        $interval = in_array($traffic['interval'] ?? null, ['hour', 'day', 'period'], true) ? $traffic['interval'] : 'day';
+        $from = (string) ($usage['from'] ?? '');
+        $to = (string) ($usage['to'] ?? '');
+        // Dates and times as Proxmotion sent them (its own time zone).
+        $time = static fn (string $iso): string => match ($range) {
+            'day' => substr($iso, 11, 5),
+            'year' => substr($iso, 0, 10),
+            default => substr($iso, 0, 10) . ' ' . substr($iso, 11, 5),
+        };
+        $bucketTime = static fn (string $iso): string => match ($interval) {
+            'hour' => substr($iso, 11, 5),
+            'period' => substr($iso, 0, 7),
+            default => substr($iso, 0, 10),
+        };
+        $in = $this->text('usage_in');
+        $out = $this->text('usage_out');
+        $seconds = max(1, (int) ($usage['interval_seconds'] ?? 300));
+        $charts = [
+            $this->text('usage_cpu') => UsageChart::line($points, ['cpu_percent' => $this->text('usage_cpu')], $from, $to, $seconds, 100.0, static fn (float $value): string => round($value, 1) . '%', $time),
+            $this->text('usage_network') => UsageChart::line($points, ['net_in_rate' => $in, 'net_out_rate' => $out], $from, $to, $seconds, null, self::bitRate(...), $time),
+            $this->text('usage_traffic_' . $interval) => UsageChart::bars($buckets, ['in_bytes' => $in, 'out_bytes' => $out], $from, $to, self::trafficSize(...), $bucketTime),
+        ];
+        $html = '';
+
+        foreach ($charts as $title => $chart) {
+            $html .= '<div class="card border-0 shadow-sm mb-3"><div class="card-body"><div class="fw-semibold small mb-2">' . $escape($title) . '</div>' . $chart . '</div></div>';
+        }
+
+        $total = $this->text('usage_traffic_total', [
+            'in' => self::trafficSize((float) array_sum(array_column($buckets, 'in_bytes'))),
+            'out' => self::trafficSize((float) array_sum(array_column($buckets, 'out_bytes'))),
+        ]);
+
+        return $html . '<p class="text-muted small">' . $escape($total) . '</p>';
+    }
+
+    /**
+     * Bytes in decimal units, as traffic is sold.
+     */
+    private static function trafficSize(float $bytes): string
+    {
+        return match (true) {
+            $bytes >= 1000 * self::GB => round($bytes / (1000 * self::GB), 1) . ' TB',
+            $bytes >= self::GB => round($bytes / self::GB, 1) . ' GB',
+            default => round($bytes / 1000000) . ' MB',
+        };
+    }
+
+    /**
+     * Bytes per second as bits per second.
+     */
+    private static function bitRate(float $bytesPerSecond): string
+    {
+        $bits = $bytesPerSecond * 8;
+
+        return match (true) {
+            $bits >= 1000000000 => round($bits / 1000000000, 1) . ' Gbps',
+            $bits >= 1000000 => round($bits / 1000000, 1) . ' Mbps',
+            $bits >= 1000 => round($bits / 1000, 1) . ' Kbps',
+            default => round($bits) . ' bps',
+        };
     }
 
     /**

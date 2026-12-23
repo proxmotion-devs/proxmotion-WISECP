@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Proxmotion\Wisecp\MaintenanceNotice;
+
 /*
  * The client area's Firewall tool (Proxmotion::tool_data('firewall'),
  * docs/adr/0035): what happens to traffic no rule matches, the inbound rules in order with up, down and
@@ -35,6 +37,8 @@ $rulesets = is_array($data['rulesets'] ?? null) ? $data['rulesets'] : [];
 $protocols = ['tcp' => 'TCP', 'udp' => 'UDP', 'icmp' => 'ICMP', 'any' => $t('firewall_any')];
 ?>
 <div id="pmx-firewall">
+<?= MaintenanceNotice::html($data) ?>
+<?= MaintenanceNotice::fieldset($data) ?>
 <div class="card bg-gradient border-0 mb-2">
     <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
         <div class="card-title mb-0 fw-semibold">
@@ -165,6 +169,7 @@ $protocols = ['tcp' => 'TCP', 'udp' => 'UDP', 'icmp' => 'ICMP', 'any' => $t('fir
         </p>
     <?php endif; ?>
 <?php endif; ?>
+</fieldset>
 </div>
 
 <script>

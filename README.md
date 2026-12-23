@@ -121,8 +121,7 @@ The service page shows the counted traffic of the current month against the serv
 in WISECP's *Bandwidth* gauge and resource row, in decimal GB like the `extra_traffic_gb`
 add-on (1 GB = 10⁹ bytes); without a quota the total is `unlimited`, and a panel from before
 traffic accounting leaves both empty. The figures are read from `GET /servers/{id}` each
-time the page opens. Not done: WISECP's metrics collection (`metrics_usage`), traffic
-graphs, and a note on the page when Proxmotion suspended the server over its quota or a
+time the page opens. Not done: WISECP's metrics collection (`metrics_usage`), and a note on the page when Proxmotion suspended the server over its quota or a
 usage limit (WISECP shows the suspension itself). Whether WISECP's templates show the
 gauge and the `unlimited` total as expected is unverified.
 
@@ -201,10 +200,31 @@ server may have comes from the package, plus the add-on value `extra_backups`. A
 replaces the whole disk and deletes the snapshots; the operating system and root password
 become those of the backup. A backup the server can no longer reach shows Proxmotion's
 reason instead of *Restore*. Proxmotion refuses with its reason when a server is full or
-has no backup storage. Unverified whether WISECP shows it. With a daily or weekly backup
+has no backup storage. Unverified whether WISECP shows it. With a daily, weekly or monthly backup
 schedule in Proxmotion (docs/adr/0051 §6) the tool says so with the time of the next one,
 and backups taken that way without a label are listed as *Automatic backup*; the schedule is
-set in Proxmotion, not in WISECP.
+set in Proxmotion, not in WISECP. When every slot is taken and the oldest automatic backup
+can make room (Proxmotion docs/adr/0074), the tool names the backup that will be deleted and
+asks before it takes a new one; if another one would be deleted by then, nothing is done.
+
+Not offered: **downloading and copying backups**. Proxmotion asks billing modules to confirm
+a download with a code sent by email (docs/adr/0075), and how WISECP sends one from a server
+module was not verified yet.
+
+### Usage history
+
+A **Usage** tool (`pages/tools/usage.php`, Proxmotion docs/adr/0050), shown while the server
+is active, charts CPU, network and traffic over 24 hours, 7 days, 30 days or 12 months as SVG
+made by the module; pointing at a chart shows the values. Unverified whether WISECP shows it.
+
+### Maintenance
+
+While customer maintenance is on in Proxmotion (*Panel settings → General*, docs/adr/0078),
+the module's own tools show a notice with the administrators' message and the end of the
+maintenance in WISECP's time zone, and their buttons are disabled; running app scripts can
+still be cancelled. WISECP's own tools (power, reinstall, …) stay visible, and using one shows
+the same notice (a password reset shows Proxmotion's own message). Creating, suspending, terminating and upgrading services keeps working.
+Not tried in a real WISECP yet.
 
 ## Webhooks
 

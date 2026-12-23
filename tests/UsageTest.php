@@ -43,6 +43,7 @@ final class UsageTest extends ModuleTestCase
         $data = $this->module()->tool_data('usage', 'index');
 
         $this->assertSame('day', $data['range']);
+        $this->assertNull($data['slowed']);
         $this->assertStringContainsString('09:00 — 12.3%', $data['html']);
         $this->assertStringContainsString('In 1 Mbps, Out 2 Kbps', $data['html']);
         $this->assertStringContainsString('09:30 — —', $data['html']);
@@ -51,6 +52,21 @@ final class UsageTest extends ModuleTestCase
         // The gap breaks the line: two pieces, one with a second point.
         preg_match('/<path d="([^"]+)"/', $data['html'], $path);
         $this->assertSame([2, 1], [substr_count($path[1] ?? '', 'M'), substr_count($path[1] ?? '', 'L')]);
+    }
+
+    public function test_the_page_says_when_the_server_is_slower_over_its_quota(): void
+    {
+        $this->serviceHas($this->server(['traffic' => ['period_end' => '2026-11-01T00:00:00+03:00', 'counted_bytes' => 1, 'throttled_mbps' => 100]]));
+        $this->api->on(self::PATH . 'day', 200, self::usage());
+
+        $data = $this->module()->tool_data('usage', 'index');
+        $error = null;
+        $tool_label = 'Usage';
+        $lang = include PROXMOTION_WISECP_MODULE . '/lang/en.php';
+        ob_start();
+        include PROXMOTION_WISECP_MODULE . '/pages/tools/usage.php';
+
+        $this->assertStringContainsString('stays online at 100 Mbps, without a traffic limit, until 2026-11-01.', (string) ob_get_clean());
     }
 
     public function test_another_range_comes_from_the_tool_action(): void

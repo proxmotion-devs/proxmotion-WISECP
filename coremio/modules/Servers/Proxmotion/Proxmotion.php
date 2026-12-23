@@ -608,11 +608,15 @@ class Proxmotion extends ServerModule
         };
 
         if ($page !== null) {
-            $id = (string) $this->requireActiveServer()['id'];
+            $server = $this->requireActiveServer();
+            $id = (string) $server['id'];
             // Usage changes nothing, so maintenance does not concern it.
             $maintenance = $tool === 'usage' ? null : $this->api->maintenance();
 
-            return $page($id) + ['maintenance' => $maintenance === null ? null : $this->maintenanceNotice($maintenance)];
+            return $page($id) + [
+                'maintenance' => $maintenance === null ? null : $this->maintenanceNotice($maintenance),
+                ...($tool === 'usage' ? ['slowed' => $this->slowedNotice($server)] : []),
+            ];
         }
 
         $server = $this->api->server((string) $this->requireActiveServer()['id']);
@@ -687,6 +691,23 @@ class Proxmotion extends ServerModule
             'notice' => $until === false ? $this->text('maintenance') : $this->text('maintenance_until', ['time' => date('Y-m-d H:i', $until)]),
             'message' => is_string($maintenance['message'] ?? null) ? trim($maintenance['message']) : '',
         ];
+    }
+
+    /**
+     * That the server runs at a lower port speed because its traffic quota is
+     * used up (docs/adr/0087); null while it does not, or from an older panel.
+     *
+     * @param array<string, mixed> $server
+     */
+    private function slowedNotice(array $server): ?string
+    {
+        $traffic = is_array($server['traffic'] ?? null) ? $server['traffic'] : [];
+        $speed = (int) ($traffic['throttled_mbps'] ?? 0);
+
+        return $speed < 1 ? null : $this->text('traffic_slowed', [
+            'speed' => (string) $speed,
+            'date' => substr((string) ($traffic['period_end'] ?? ''), 0, 10),
+        ]);
     }
 
     /**

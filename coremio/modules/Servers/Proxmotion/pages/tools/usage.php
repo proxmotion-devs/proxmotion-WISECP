@@ -43,6 +43,9 @@ $t = static fn (string $key): string => htmlspecialchars(is_string($texts[$key] 
         <div><?= $e($error) ?></div>
     </div>
 <?php else: ?>
+    <?php if (is_string($data['slowed'] ?? null)): ?>
+        <div class="alert alert-warning small"><?= $e($data['slowed']) ?></div>
+    <?php endif; ?>
     <?php /* Made by Proxmotion::usageHtml(), which escapes every value. */ ?>
     <div id="pmx-usage-charts"><?= is_string($data['html'] ?? null) ? $data['html'] : '' ?></div>
 <?php endif; ?>

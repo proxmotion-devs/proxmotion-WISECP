@@ -121,7 +121,8 @@ The service page shows the counted traffic of the current month against the serv
 in WISECP's *Bandwidth* gauge and resource row, in decimal GB like the `extra_traffic_gb`
 add-on (1 GB = 10⁹ bytes); without a quota the total is `unlimited`, and a panel from before
 traffic accounting leaves both empty. The figures are read from `GET /servers/{id}` each
-time the page opens. Not done: WISECP's metrics collection (`metrics_usage`), and a note on the page when Proxmotion suspended the server over its quota or a
+time the page opens. When the panel lowers a server's port speed over its quota (ADR 0087), the
+**Usage** tool says so, with the speed and the date it ends. Not done: WISECP's metrics collection (`metrics_usage`), and a note on the page when Proxmotion suspended the server over its quota or a
 usage limit (WISECP shows the suspension itself). Whether WISECP's templates show the
 gauge and the `unlimited` total as expected is unverified.
 

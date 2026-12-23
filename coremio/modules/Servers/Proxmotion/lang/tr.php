@@ -204,6 +204,7 @@ return [
     'usage_range_week' => '7 gün',
     'usage_range_month' => '30 gün',
     'usage_range_year' => '12 ay',
+    'traffic_slowed' => 'Aylık trafik kotası doldu. Sunucunuz :date tarihine kadar :speed Mbps hızla ve trafik sınırı olmadan açık kalır.',
     'usage_none' => 'Bu aralıkta henüz bir şey kaydedilmedi.',
     'usage_cpu' => 'CPU',
     'usage_network' => 'Ağ',

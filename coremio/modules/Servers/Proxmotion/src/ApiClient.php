@@ -545,6 +545,33 @@ final class ApiClient
         return $this->dataOf($this->request('DELETE', '/servers/' . rawurlencode($id) . '/backups/' . rawurlencode($backup), null, $idempotencyKey));
     }
 
+    /**
+     * The customer maintenance under way (docs/adr/0078), or null; null too from
+     * a panel before it, which does not know the endpoint.
+     *
+     * @return array<string, mixed>|null message, until
+     */
+    public function maintenance(): ?array
+    {
+        try {
+            $maintenance = $this->dataOf($this->request('GET', '/status'))['maintenance'] ?? null;
+        } catch (ApiException $e) {
+            return $e->maintenance();
+        }
+
+        return is_array($maintenance) && ($maintenance['active'] ?? false) === true ? $maintenance : null;
+    }
+
+    /**
+     * The server's usage over a range: day, week, month or year (docs/adr/0050).
+     *
+     * @return array<string, mixed>
+     */
+    public function usage(string $id, string $range): array
+    {
+        return $this->dataOf($this->request('GET', '/servers/' . rawurlencode($id) . '/usage?range=' . rawurlencode($range)));
+    }
+
     public function consoleLink(string $id): string
     {
         $data = $this->dataOf($this->request('POST', '/servers/' . rawurlencode($id) . '/console'));
@@ -593,7 +620,7 @@ final class ApiClient
             $message = isset($decoded['message']) && is_string($decoded['message']) ? $decoded['message'] : 'Proxmotion answered with HTTP ' . $response['status'] . '.';
             $errors = isset($decoded['errors']) && is_array($decoded['errors']) ? $decoded['errors'] : [];
 
-            throw new ApiException($message, $response['status'], $errors);
+            throw new ApiException($message, $response['status'], $errors, $decoded);
         }
 
         return $decoded;
@@ -626,7 +653,14 @@ final class ApiClient
             return;
         }
 
-        ($this->logger)($action, $this->mask((string) $request), 'HTTP ' . $response['status'] . "\n" . $this->mask($response['body']));
+        $body = $this->mask($response['body']);
+
+        // A console link opens the server for whoever reads it first.
+        if (str_ends_with($action, '/console')) {
+            $body = (string) preg_replace('/("url"\s*:\s*)"(?:[^"\\\\]|\\\\.)*"/', '$1"***"', $body);
+        }
+
+        ($this->logger)($action, $this->mask((string) $request), 'HTTP ' . $response['status'] . "\n" . $body);
     }
 
     /**

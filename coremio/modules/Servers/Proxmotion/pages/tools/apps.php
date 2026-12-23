@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Proxmotion\Wisecp\MaintenanceNotice;
+
 /*
  * The client area's Apps tool (Proxmotion::tool_data('apps')): installed apps
  * with status, progress, outputs and retry, their actions, upgrade, uninstall and
@@ -114,6 +116,7 @@ $inputsHtml = static function (array $inputs, string $prefix) use ($e, $inputTyp
 };
 ?>
 <div id="pmx-apps">
+<?= MaintenanceNotice::html($data) ?>
 <div class="card bg-gradient border-0 mb-2">
     <div class="card-header">
         <div class="card-title mb-0 fw-semibold"><i class="bi bi-grid me-2"></i><?= $e($title) ?></div>

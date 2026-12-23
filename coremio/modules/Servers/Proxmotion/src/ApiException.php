@@ -15,8 +15,9 @@ final class ApiException extends RuntimeException
     /**
      * @param int $status HTTP status, 0 when the panel could not be reached
      * @param array<string, list<string>> $errors validation errors per field
+     * @param array<string, mixed> $answer the decoded answer
      */
-    public function __construct(string $message, private readonly int $status = 0, private readonly array $errors = [])
+    public function __construct(string $message, private readonly int $status = 0, private readonly array $errors = [], private readonly array $answer = [])
     {
         parent::__construct($message, $status);
     }
@@ -32,6 +33,21 @@ final class ApiException extends RuntimeException
     public function errors(): array
     {
         return $this->errors;
+    }
+
+    /**
+     * The message and end of a maintenance (docs/adr/0078), or null when the
+     * refusal has another cause: an unreachable Proxmox is a 503 as well.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function maintenance(): ?array
+    {
+        if ($this->status !== 503 || ($this->answer['error'] ?? null) !== 'maintenance') {
+            return null;
+        }
+
+        return is_array($this->answer['maintenance'] ?? null) ? $this->answer['maintenance'] : [];
     }
 
     /**

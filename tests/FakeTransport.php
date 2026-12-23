@@ -52,6 +52,11 @@ final class FakeTransport implements Transport
             'body' => $body === null ? null : json_decode($body, true),
         ];
 
+        // A panel before customer maintenance, unless the test says otherwise.
+        if ($route === 'GET /status' && ! isset($this->routes[$route])) {
+            return ['status' => 404, 'body' => ''];
+        }
+
         if (($this->routes[$route] ?? []) === []) {
             throw new RuntimeException("Unexpected request: {$route}");
         }

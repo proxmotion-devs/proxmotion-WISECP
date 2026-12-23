@@ -17,7 +17,7 @@ coremio/modules/Servers/Proxmotion/   # copied into the WISECP root
   Proxmotion.php                      # WISECP\Modules\Servers\Proxmotion extends ServerModule
   config.php, hooks.php               # supported tools and cards; the public webhook route
   src/                                # namespace Proxmotion\Wisecp, loaded by src/autoload.php
-  pages/tools/                        # tools added with add_tool(): apps, firewall, ssh-keys, snapshots, backups
+  pages/tools/                        # tools added with add_tool(): apps, firewall, ssh-keys, snapshots, backups, usage
   lang/                               # en.php, tr.php
 tests/                                # PHPUnit: WISECP imitated (stubs.php), API faked (FakeTransport)
 README.md                             # setup and features for administrators

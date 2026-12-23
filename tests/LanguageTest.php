@@ -30,7 +30,7 @@ final class LanguageTest extends TestCase
 
         preg_match_all("/->text\\('([a-z_]+)'[,)]/", $source, $direct);
         preg_match_all("/\\{lang\\.([a-z0-9-]+)\\}/", $config, $fromConfig);
-        $pages = file_get_contents(PROXMOTION_WISECP_MODULE . '/pages/tools/apps.php') . file_get_contents(PROXMOTION_WISECP_MODULE . '/pages/tools/firewall.php') . file_get_contents(PROXMOTION_WISECP_MODULE . '/pages/tools/ssh-keys.php') . file_get_contents(PROXMOTION_WISECP_MODULE . '/pages/tools/snapshots.php') . file_get_contents(PROXMOTION_WISECP_MODULE . '/pages/tools/backups.php');
+        $pages = file_get_contents(PROXMOTION_WISECP_MODULE . '/pages/tools/apps.php') . file_get_contents(PROXMOTION_WISECP_MODULE . '/pages/tools/firewall.php') . file_get_contents(PROXMOTION_WISECP_MODULE . '/pages/tools/ssh-keys.php') . file_get_contents(PROXMOTION_WISECP_MODULE . '/pages/tools/snapshots.php') . file_get_contents(PROXMOTION_WISECP_MODULE . '/pages/tools/backups.php') . file_get_contents(PROXMOTION_WISECP_MODULE . '/pages/tools/usage.php');
         preg_match_all("/\\\$t\\('([a-z_]+)'\\)/", $pages, $fromPage);
 
         // Keys built from a name: 'setting_' . $key, the busy/not_active choice and app statuses.
@@ -46,6 +46,14 @@ final class LanguageTest extends TestCase
 
         foreach (['cpu_cores', 'memory_gib', 'disk_gib', 'ipv4_count', 'ipv6_count', 'port_speed_mbps', 'traffic_gb'] as $resource) {
             $built[] = 'setting_' . $resource;
+        }
+
+        foreach (['daily', 'weekly', 'monthly'] as $schedule) {
+            $built[] = 'backups_schedule_' . $schedule;
+        }
+
+        foreach (['range_day', 'range_week', 'range_month', 'range_year', 'traffic_hour', 'traffic_day', 'traffic_period'] as $usage) {
+            $built[] = 'usage_' . $usage;
         }
 
         $used = array_unique(array_merge($direct[1], $fromConfig[1], $fromPage[1], $built));

@@ -122,9 +122,11 @@ final class ClientAreaTest extends ModuleTestCase
         $this->serviceHas($this->server());
         $this->api->on('POST ' . self::SERVER . '/console', 200, ['data' => ['url' => 'https://panel.example.com/console/abc?signature=x', 'expires_at' => '2026-10-17T12:00:00Z']]);
 
-        $result = $this->module()->tool_action('vnc-console', 'create');
+        $module = $this->module();
+        $result = $module->tool_action('vnc-console', 'create');
 
         $this->assertSame(['status' => 'successful', 'redirect' => 'https://panel.example.com/console/abc?signature=x'], $result);
+        $this->assertStringNotContainsString('signature', (string) json_encode($module->logs), 'The link opens the console for whoever reads it.');
     }
 
     public function test_reinstall_lists_and_accepts_only_proxmotions_templates(): void

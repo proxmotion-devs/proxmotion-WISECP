@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Proxmotion\Wisecp\MaintenanceNotice;
+
 /*
  * The client area's Snapshots tool (Proxmotion::tool_data('snapshots'),
  * docs/adr/0051): the server's snapshots with roll back and delete, and a
@@ -32,6 +34,8 @@ $unavailable = is_string($data['unavailable'] ?? null) ? $data['unavailable'] : 
 $canTake = ($data['can_take'] ?? false) === true;
 ?>
 <div id="pmx-snapshots">
+<?= MaintenanceNotice::html($data) ?>
+<?= MaintenanceNotice::fieldset($data) ?>
 <div class="card bg-gradient border-0 mb-2">
     <div class="card-header">
         <div class="card-title mb-0 fw-semibold"><i class="bi bi-camera me-2"></i><?= $e($title) ?> <span class="badge text-bg-secondary ms-1"><?= $e(count($snapshots)) ?> / <?= $e($slots) ?></span></div>
@@ -80,6 +84,7 @@ $canTake = ($data['can_take'] ?? false) === true;
         <?php endif; ?>
     </div>
 <?php endif; ?>
+</fieldset>
 </div>
 
 <script>

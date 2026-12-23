@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Proxmotion\Wisecp\MaintenanceNotice;
+
 /*
  * The client area's SSH keys tool (Proxmotion::tool_data('ssh-keys'),
  * docs/adr/0049): the keys Proxmotion manages on the server with delete, and
@@ -30,6 +32,8 @@ $keys = is_array($data['keys'] ?? null) ? $data['keys'] : [];
 $full = ($data['full'] ?? false) === true;
 ?>
 <div id="pmx-ssh-keys">
+<?= MaintenanceNotice::html($data) ?>
+<?= MaintenanceNotice::fieldset($data) ?>
 <div class="card bg-gradient border-0 mb-2">
     <div class="card-header">
         <div class="card-title mb-0 fw-semibold"><i class="bi bi-key me-2"></i><?= $e($title) ?></div>
@@ -75,6 +79,7 @@ $full = ($data['full'] ?? false) === true;
         <?php endif; ?>
     </div>
 <?php endif; ?>
+</fieldset>
 </div>
 
 <script>

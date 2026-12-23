@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Proxmotion\Wisecp\MaintenanceNotice;
+
 /*
  * The client area's Backups tool (Proxmotion::tool_data('backups'),
  * docs/adr/0051 §4): the server's backups with restore and delete, and a
@@ -32,8 +34,12 @@ $unavailable = is_string($data['unavailable'] ?? null) ? $data['unavailable'] : 
 $canTake = ($data['can_take'] ?? false) === true;
 $schedule = is_string($data['schedule'] ?? null) ? $data['schedule'] : null;
 $next = is_string($data['next'] ?? null) ? $data['next'] : null;
+// Full slots: the automatic backup a new one deletes.
+$replaces = is_array($data['replaces'] ?? null) ? $data['replaces'] : null;
 ?>
 <div id="pmx-backups">
+<?= MaintenanceNotice::html($data) ?>
+<?= MaintenanceNotice::fieldset($data) ?>
 <div class="card bg-gradient border-0 mb-2">
     <div class="card-header">
         <div class="card-title mb-0 fw-semibold"><i class="bi bi-archive me-2"></i><?= $e($title) ?> <span class="badge text-bg-secondary ms-1"><?= $e(count($backups)) ?> / <?= $e($slots) ?></span></div>
@@ -86,7 +92,10 @@ $next = is_string($data['next'] ?? null) ? $data['next'] : null;
         </div>
         <?php if ($canTake): ?>
             <div class="card-body">
-                <form class="d-flex gap-2" onsubmit="return pmxBackupTake(this, event)">
+                <?php if ($replaces !== null): ?>
+                    <div class="alert alert-warning small"><?= $e($replaces['warning'] ?? '') ?></div>
+                <?php endif; ?>
+                <form class="d-flex gap-2" onsubmit="return pmxBackupTake(this, event)"<?php if ($replaces !== null): ?> data-replaces="<?= $e($replaces['id'] ?? '') ?>" data-confirm="<?= $e($replaces['warning'] ?? '') ?> <?= $t('backup_replaces_confirm') ?>"<?php endif; ?>>
                     <input type="text" class="form-control form-control-sm" name="label" maxlength="64" placeholder="<?= $t('snapshot_label') ?>">
                     <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap"><i class="bi bi-archive me-1"></i><?= $t('backup_take') ?></button>
                 </form>
@@ -94,6 +103,7 @@ $next = is_string($data['next'] ?? null) ? $data['next'] : null;
         <?php endif; ?>
     </div>
 <?php endif; ?>
+</fieldset>
 </div>
 
 <script>
@@ -115,7 +125,13 @@ $next = is_string($data['next'] ?? null) ? $data['next'] : null;
 
     window.pmxBackupTake = function (form, event) {
         event.preventDefault();
-        send('take', { label: form.elements.label.value }, form.querySelector('button[type="submit"]'));
+        var question = form.getAttribute('data-confirm');
+
+        if (question !== null && !window.confirm(question)) {
+            return false;
+        }
+
+        send('take', { label: form.elements.label.value, replaces: form.getAttribute('data-replaces') || '' }, form.querySelector('button[type="submit"]'));
 
         return false;
     };
